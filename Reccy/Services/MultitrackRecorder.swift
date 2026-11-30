@@ -871,7 +871,7 @@ nonisolated final class MultitrackRecorder: NSObject, @unchecked Sendable {
     /// has already stopped, so a frame refused for writer backpressure is
     /// retried rather than dropped; only the deadline or a failed writer can
     /// leave the tail short, and export validation then reports the gap.
-    private func appendScreenTail(until deadline: DispatchTime, then completion: @escaping (_ completed: Bool) -> Void) {
+    private func appendScreenTail(until deadline: DispatchTime, then completion: @escaping @Sendable (_ completed: Bool) -> Void) {
         let target = CMTimeSubtract(latestPresentationEndTime, nominalVideoFrameDuration)
         while let last = lastScreenWriterSample {
             let next = CMTimeAdd(last.presentationTimeStamp, nominalVideoFrameDuration)
@@ -1354,7 +1354,9 @@ nonisolated final class MultitrackRecorder: NSObject, @unchecked Sendable {
     }
 }
 
-private nonisolated final class RetainedSampleBuffer: @unchecked Sendable {
+/// Immutable CoreMedia sample-buffer handoff across serial capture queues.
+/// `CMSampleBuffer` is reference-counted and never mutated after capture.
+nonisolated final class RetainedSampleBuffer: @unchecked Sendable {
     let value: CMSampleBuffer
 
     init(_ value: CMSampleBuffer) {

@@ -12,6 +12,7 @@ struct WaveformSliceRequest: Hashable, Sendable {
 
 actor WaveformRepository {
     static let shared = WaveformRepository()
+    static let defaultMaxCachedTracks = 24
 
     private struct TrackKey: Hashable, Sendable {
         var sourceURL: URL
@@ -23,7 +24,17 @@ actor WaveformRepository {
         var duration: TimeInterval
     }
 
+    private let maxCachedTracks: Int
     private var trackTasks: [TrackKey: Task<CachedTrack, Error>] = [:]
+    private var accessOrder: [TrackKey] = []
+
+    init(maxCachedTracks: Int = WaveformRepository.defaultMaxCachedTracks) {
+        self.maxCachedTracks = max(1, maxCachedTracks)
+    }
+
+    var cachedTrackCount: Int {
+        trackTasks.count
+    }
 
     func samples(for request: WaveformSliceRequest) async throws -> [Float] {
         let key = TrackKey(
@@ -40,32 +51,60 @@ actor WaveformRepository {
     }
 
     func invalidate(sourceURL: URL) {
-        trackTasks = trackTasks.filter { $0.key.sourceURL != sourceURL }
+        let matchingKeys = trackTasks.keys.filter { $0.sourceURL == sourceURL }
+        for key in matchingKeys {
+            trackTasks.removeValue(forKey: key)?.cancel()
+        }
+        accessOrder.removeAll { $0.sourceURL == sourceURL }
     }
 
     func clear() {
+        for task in trackTasks.values {
+            task.cancel()
+        }
         trackTasks.removeAll()
+        accessOrder.removeAll()
     }
 
     private func cachedTrack(for key: TrackKey) async throws -> CachedTrack {
         if let task = trackTasks[key] {
+            touch(key)
             return try await task.value
         }
 
-        let task = Task.detached(priority: .userInitiated) {
+        let task = Task(priority: .userInitiated) {
             try await Self.analyzeTrack(key)
         }
         trackTasks[key] = task
+        touch(key)
+        evictIfNeeded(preserving: key)
 
         do {
             return try await task.value
         } catch {
-            trackTasks[key] = nil
+            if trackTasks[key] == task {
+                trackTasks[key] = nil
+                accessOrder.removeAll { $0 == key }
+            }
             throw error
         }
     }
 
-    private static func analyzeTrack(_ key: TrackKey) async throws -> CachedTrack {
+    private func touch(_ key: TrackKey) {
+        accessOrder.removeAll { $0 == key }
+        accessOrder.append(key)
+    }
+
+    private func evictIfNeeded(preserving activeKey: TrackKey) {
+        while trackTasks.count > maxCachedTracks,
+              let oldest = accessOrder.first(where: { $0 != activeKey })
+        {
+            accessOrder.removeAll { $0 == oldest }
+            trackTasks.removeValue(forKey: oldest)?.cancel()
+        }
+    }
+
+    private nonisolated static func analyzeTrack(_ key: TrackKey) async throws -> CachedTrack {
         let asset = AVURLAsset(
             url: key.sourceURL,
             options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]

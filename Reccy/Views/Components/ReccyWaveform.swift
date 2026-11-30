@@ -92,8 +92,7 @@ struct ReccyAssetWaveform: View {
             }
             .task(id: request) {
                 do {
-                    let loaded = try await WaveformRepository.shared.samples(for: request)
-                    samples = isReversed ? Array(loaded.reversed()) : loaded
+                    samples = try await WaveformRepository.shared.samples(for: request)
                 } catch is CancellationError {
                     return
                 } catch {
@@ -106,7 +105,7 @@ struct ReccyAssetWaveform: View {
 
     private var waveformShape: WaveformShape {
         WaveformShape(
-            samples: samples,
+            samples: isReversed ? Array(samples.reversed()) : samples,
             configuration: Waveform.Configuration(
                 style: .filled(.white),
                 scale: 1,

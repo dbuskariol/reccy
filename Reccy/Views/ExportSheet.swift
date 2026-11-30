@@ -368,7 +368,7 @@ struct ExportSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Export complete")
                     .font(.callout.weight(.semibold))
-                Text("\(result.url.lastPathComponent) · \(ByteCountFormatter.string(fromByteCount: result.fileSize, countStyle: .file))")
+                Text("\(result.url.lastPathComponent) · \(ReccyFormat.fileSize(result.fileSize))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

@@ -27,7 +27,7 @@ nonisolated enum MouseFollowZoomScale {
     }
 
     static func title(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...2))) + "×"
+        ReccyFormat.multiplier(value)
     }
 }
 
