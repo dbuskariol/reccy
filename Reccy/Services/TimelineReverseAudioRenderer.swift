@@ -23,9 +23,7 @@ enum TimelineReverseAudioError: LocalizedError {
         case .capacityUnavailable:
             return "Reccy couldn’t verify free space for reverse-audio processing. Free some space or try again."
         case let .insufficientCapacity(available, required):
-            let formatter = ByteCountFormatter()
-            formatter.countStyle = .file
-            return "Not enough free space to reverse this audio safely. \(formatter.string(fromByteCount: available)) is available; Reccy requires \(formatter.string(fromByteCount: required)) including its filesystem reserve."
+            return "Not enough free space to reverse this audio safely. \(ReccyFormat.fileSize(available)) is available; Reccy requires \(ReccyFormat.fileSize(required)) including its filesystem reserve."
         }
     }
 }

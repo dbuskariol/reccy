@@ -343,17 +343,9 @@ nonisolated extension WebcamCaptureSession: AVCaptureVideoDataOutputSampleBuffer
             return deliversSamples
         }
         guard shouldDeliver, let converted = sampleInHostTime(sampleBuffer) else { return }
-        let retained = WebcamRetainedSampleBuffer(converted)
+        let retained = RetainedSampleBuffer(converted)
         deliveryQueue.async { [sampleHandler] in
             sampleHandler(retained.value)
         }
-    }
-}
-
-private nonisolated final class WebcamRetainedSampleBuffer: @unchecked Sendable {
-    let value: CMSampleBuffer
-
-    init(_ value: CMSampleBuffer) {
-        self.value = value
     }
 }

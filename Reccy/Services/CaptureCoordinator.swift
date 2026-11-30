@@ -295,13 +295,11 @@ final class CaptureCoordinator: NSObject, ObservableObject {
     }
 
     var formattedDuration: String {
-        Duration.seconds(recordedDuration).formatted(
-            .time(pattern: .hourMinuteSecond(padHourToLength: 2))
-        )
+        ReccyFormat.hourMinuteSecond(recordedDuration)
     }
 
     var formattedFileSize: String {
-        ByteCountFormatter.string(fromByteCount: recordedFileSize, countStyle: .file)
+        ReccyFormat.fileSize(recordedFileSize)
     }
 
     var liveStorageStatus: String {
@@ -604,24 +602,15 @@ final class CaptureCoordinator: NSObject, ObservableObject {
     }
 
     func openScreenCapturePrivacySettings() {
-        guard let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-        ) else { return }
-        NSWorkspace.shared.open(url)
+        openPrivacySettings(anchor: "Privacy_ScreenCapture")
     }
 
     func openMicrophonePrivacySettings() {
-        guard let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
-        ) else { return }
-        NSWorkspace.shared.open(url)
+        openPrivacySettings(anchor: "Privacy_Microphone")
     }
 
     func openCameraPrivacySettings() {
-        guard let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"
-        ) else { return }
-        NSWorkspace.shared.open(url)
+        openPrivacySettings(anchor: "Privacy_Camera")
     }
 
     /// Portrait blur and Background Replacement are owned by macOS. Opening
@@ -643,8 +632,12 @@ final class CaptureCoordinator: NSObject, ObservableObject {
     }
 
     func openFilesAndFoldersPrivacySettings() {
+        openPrivacySettings(anchor: "Privacy_FilesAndFolders")
+    }
+
+    private func openPrivacySettings(anchor: String) {
         guard let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"
+            string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)"
         ) else { return }
         NSWorkspace.shared.open(url)
     }
@@ -1432,10 +1425,7 @@ final class CaptureCoordinator: NSObject, ObservableObject {
               availableBytes < RecordingStoragePolicy.runtimeReserveBytes
         else { return false }
 
-        let available = ByteCountFormatter.string(
-            fromByteCount: availableBytes,
-            countStyle: .file
-        )
+        let available = ReccyFormat.fileSize(availableBytes)
         pendingCompletionNotice = "Only \(available) remained in the recording folder. Reccy stopped gracefully before the filesystem reserve was exhausted."
         stopRecording()
         return true

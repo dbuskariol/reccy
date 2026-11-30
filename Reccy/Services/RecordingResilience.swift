@@ -160,9 +160,7 @@ nonisolated enum RecordingStorageError: LocalizedError, Equatable {
         case .capacityUnavailable:
             return "Reccy couldn’t verify free space in the recording folder. Choose another folder or try again."
         case let .insufficientCapacity(available, required):
-            let formatter = ByteCountFormatter()
-            formatter.countStyle = .file
-            return "Not enough free space to start recording. \(formatter.string(fromByteCount: available)) is available; Reccy requires \(formatter.string(fromByteCount: required)) for a safe recording reserve."
+            return "Not enough free space to start recording. \(ReccyFormat.fileSize(available)) is available; Reccy requires \(ReccyFormat.fileSize(required)) for a safe recording reserve."
         }
     }
 }

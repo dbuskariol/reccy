@@ -477,7 +477,7 @@ struct LibraryView: View {
                     Button("Open Editor") { onEdit(item) }
                 }
             } else {
-                NativeLibraryVideoPlayer(player: player)
+                NativeVideoPlayer(player: player)
                     .accessibilityLabel("Preview of \(item.name)")
             }
 
@@ -1121,8 +1121,7 @@ struct LibraryView: View {
     }
 
     private func playbackTimecode(_ seconds: TimeInterval) -> String {
-        let value = max(0, Int(seconds.rounded(.down)))
-        return String(format: "%02d:%02d", value / 60, value % 60)
+        ReccyFormat.compactMinuteSecond(seconds)
     }
 
     private func previewAspectRatio(for item: RecordingItem) -> CGFloat {
@@ -1134,105 +1133,7 @@ struct LibraryView: View {
     }
 }
 
-nonisolated struct LibraryRecordingSelection: Equatable, Sendable {
-    enum Intent: Equatable, Sendable {
-        case replace
-        case toggle
-        case extend(additive: Bool)
-    }
-
-    var selectedIDs: Set<URL> = []
-    var primaryID: URL?
-    var anchorID: URL?
-
-    mutating func select(_ id: URL, from orderedIDs: [URL], intent: Intent) {
-        guard let targetIndex = orderedIDs.firstIndex(of: id) else { return }
-
-        switch intent {
-        case .replace:
-            selectedIDs = [id]
-            primaryID = id
-            anchorID = id
-
-        case .toggle:
-            if selectedIDs.remove(id) != nil {
-                if primaryID == id {
-                    primaryID = orderedIDs.first(where: selectedIDs.contains)
-                }
-                if selectedIDs.isEmpty {
-                    anchorID = nil
-                } else if anchorID == id {
-                    anchorID = primaryID
-                }
-            } else {
-                selectedIDs.insert(id)
-                primaryID = id
-                anchorID = id
-            }
-
-        case let .extend(additive):
-            let anchor = anchorID.flatMap { orderedIDs.firstIndex(of: $0) }
-                ?? primaryID.flatMap { orderedIDs.firstIndex(of: $0) }
-                ?? targetIndex
-            let bounds = min(anchor, targetIndex)...max(anchor, targetIndex)
-            let rangeIDs = Set(orderedIDs[bounds])
-            selectedIDs = additive ? selectedIDs.union(rangeIDs) : rangeIDs
-            primaryID = id
-            anchorID = orderedIDs[anchor]
-        }
-    }
-
-    mutating func reconcile(with visibleIDs: [URL], selectsFirstIfEmpty: Bool) {
-        let visibleSet = Set(visibleIDs)
-        selectedIDs.formIntersection(visibleSet)
-
-        if let primaryID, !visibleSet.contains(primaryID) {
-            self.primaryID = visibleIDs.first(where: selectedIDs.contains)
-        }
-        if let anchorID, !visibleSet.contains(anchorID) {
-            self.anchorID = primaryID
-        }
-
-        guard selectedIDs.isEmpty else {
-            if primaryID == nil {
-                primaryID = visibleIDs.first(where: selectedIDs.contains)
-            }
-            return
-        }
-
-        guard selectsFirstIfEmpty, let first = visibleIDs.first else {
-            primaryID = nil
-            anchorID = nil
-            return
-        }
-        selectedIDs = [first]
-        primaryID = first
-        anchorID = first
-    }
-
-    mutating func selectAll(_ orderedIDs: [URL]) {
-        selectedIDs = Set(orderedIDs)
-        guard !orderedIDs.isEmpty else {
-            primaryID = nil
-            anchorID = nil
-            return
-        }
-        if let primaryID, selectedIDs.contains(primaryID) {
-            anchorID = primaryID
-        } else {
-            primaryID = orderedIDs[0]
-            anchorID = orderedIDs[0]
-        }
-    }
-
-    mutating func clear(keepingPrimary: Bool = false) {
-        selectedIDs.removeAll()
-        if !keepingPrimary {
-            primaryID = nil
-        }
-        anchorID = nil
-    }
-}
+typealias LibraryRecordingSelection = OrderedMultiSelection<URL>
 
 private struct PendingRecordingDeletion {
     let items: [RecordingItem]
@@ -1326,28 +1227,6 @@ private final class LibrarySelectionResponderView: NSView {
 
     override func selectAll(_ sender: Any?) {
         onSelectAll?()
-    }
-}
-
-private struct NativeLibraryVideoPlayer: NSViewRepresentable {
-    let player: AVPlayer
-
-    func makeNSView(context: Context) -> AVPlayerView {
-        let view = AVPlayerView()
-        view.player = player
-        view.controlsStyle = .none
-        view.videoGravity = .resizeAspect
-        view.updatesNowPlayingInfoCenter = false
-        view.allowsVideoFrameAnalysis = false
-        return view
-    }
-
-    func updateNSView(_ view: AVPlayerView, context: Context) {
-        if view.player !== player { view.player = player }
-    }
-
-    static func dismantleNSView(_ view: AVPlayerView, coordinator: Void) {
-        view.player = nil
     }
 }
 

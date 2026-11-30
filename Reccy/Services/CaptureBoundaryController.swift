@@ -1,7 +1,7 @@
 import AppKit
 import ScreenCaptureKit
 
-enum CaptureBoundaryTarget: Hashable, Sendable {
+nonisolated enum CaptureBoundaryTarget: Hashable, Sendable {
     case display(UInt32)
     case region(UInt32, CaptureRegion)
     case windows([UInt32])
@@ -257,7 +257,6 @@ private final class CaptureBoundaryView: NSView {
     }
 
     private var formattedDuration: String {
-        let total = max(0, Int(duration))
-        return String(format: "%02d:%02d", total / 60, total % 60)
+        ReccyFormat.compactMinuteSecond(duration)
     }
 }

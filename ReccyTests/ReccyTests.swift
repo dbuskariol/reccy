@@ -3336,6 +3336,47 @@ struct ReccyTests {
         #expect(abs(mean(first) - mean(second)) > 0.35)
     }
 
+    @Test func waveformRepositoryBoundsCachedTracksAndInvalidatesBySourceURL() async throws {
+        let urls = try (0..<3).map { index in
+            try makeWaveformTestAudio { frame, sampleRate in
+                let time = Double(frame) / sampleRate
+                return Float(sin(2 * Double.pi * Double(300 + index * 110) * time) * 0.5)
+            }
+        }
+        defer {
+            for url in urls {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+
+        let repository = WaveformRepository(maxCachedTracks: 2)
+        for url in urls {
+            let samples = try await repository.samples(for: WaveformSliceRequest(
+                sourceURL: url,
+                sourceTrackID: nil,
+                sourceStart: 0,
+                duration: 0.5,
+                sampleCount: 64
+            ))
+            #expect(samples.count == 64)
+        }
+
+        #expect(await repository.cachedTrackCount == 2)
+        await repository.invalidate(sourceURL: urls[2])
+        #expect(await repository.cachedTrackCount == 1)
+        await repository.clear()
+        #expect(await repository.cachedTrackCount == 0)
+    }
+
+    @Test func reccyFormatProducesConsistentTimecodesAndMultipliers() {
+        #expect(ReccyFormat.compactMinuteSecond(0) == "00:00")
+        #expect(ReccyFormat.compactMinuteSecond(125.9) == "02:05")
+        #expect(ReccyFormat.timecode(3_661.5, includeHours: true, frameRate: 30) == "01:01:01:15")
+        #expect(ReccyFormat.timecode(65, includeHours: false) == "01:05")
+        #expect(ReccyFormat.multiplier(1.25) == "1.25×")
+        #expect(ReccyFormat.multiplier(2) == "2×")
+    }
+
     @Test func eachNewVideoGapIsAnIndependentBlackSegment() {
         var project = makeProject()
         project.splitClip(id: project.lanes[0].clips[0].id, at: 4)

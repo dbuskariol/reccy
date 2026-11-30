@@ -18,11 +18,11 @@ struct RecordingItem: Identifiable, Hashable, Sendable {
     var artifacts: RecordingArtifacts { RecordingArtifacts(mediaURL: url) }
 
     var formattedDuration: String {
-        Duration.seconds(duration).formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
+        ReccyFormat.minuteSecond(duration)
     }
 
     var formattedSize: String {
-        ByteCountFormatter.string(fromByteCount: fileSize, countStyle: .file)
+        ReccyFormat.fileSize(fileSize)
     }
 
     var sourceName: String {

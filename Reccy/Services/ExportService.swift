@@ -205,20 +205,14 @@ nonisolated enum ExportServiceError: LocalizedError, Equatable {
         case .invalidOutput:
             return "The finished export could not be validated as playable. The destination was left unchanged."
         case let .durationMismatch(expected, actual):
-            return "The finished export has an unexpected duration (expected \(Self.time(expected)), received \(Self.time(actual))). The destination was left unchanged."
+            return "The finished export has an unexpected duration (expected \(ReccyFormat.minuteSecond(expected)), received \(ReccyFormat.minuteSecond(actual))). The destination was left unchanged."
         case let .videoEndedEarly(expected, actual):
-            return "The finished export’s picture stops at \(Self.time(actual)) instead of \(Self.time(expected)). This can happen when a clip ends during a long stretch where the recorded screen didn’t change; move that clip’s end to where the screen changes, then export again. The destination was left unchanged."
+            return "The finished export’s picture stops at \(ReccyFormat.minuteSecond(actual)) instead of \(ReccyFormat.minuteSecond(expected)). This can happen when a clip ends during a long stretch where the recorded screen didn’t change; move that clip’s end to where the screen changes, then export again. The destination was left unchanged."
         case .capacityUnavailable:
             return "Reccy couldn’t verify free space at the export destination. Choose another folder or try again."
         case let .insufficientCapacity(available, required):
-            let formatter = ByteCountFormatter()
-            formatter.countStyle = .file
-            return "Not enough free space to export safely. \(formatter.string(fromByteCount: available)) is available; Reccy requires \(formatter.string(fromByteCount: required)) including its filesystem reserve."
+            return "Not enough free space to export safely. \(ReccyFormat.fileSize(available)) is available; Reccy requires \(ReccyFormat.fileSize(required)) including its filesystem reserve."
         }
-    }
-
-    private static func time(_ seconds: TimeInterval) -> String {
-        Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond(padMinuteToLength: 2)))
     }
 }
 

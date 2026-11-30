@@ -35,8 +35,7 @@ final class ExportWorkflow: ObservableObject {
     }
 
     var formattedEstimate: String? {
-        guard let estimatedFileSize else { return nil }
-        return ByteCountFormatter.string(fromByteCount: estimatedFileSize, countStyle: .file)
+        estimatedFileSize.map(ReccyFormat.fileSize)
     }
 
     func prepare() {

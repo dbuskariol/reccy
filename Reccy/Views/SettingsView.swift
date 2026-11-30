@@ -552,7 +552,7 @@ struct SettingsView: View {
             }
             return "Downloaded only when requested."
         }
-        return "Installed · \(ByteCountFormatter.string(fromByteCount: record.byteCount, countStyle: .file))"
+        return "Installed · \(ReccyFormat.fileSize(record.byteCount))"
     }
 
     private func modelProgressRow(_ fraction: Double?, detail: String) -> some View {

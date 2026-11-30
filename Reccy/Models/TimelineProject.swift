@@ -533,97 +533,8 @@ struct TimelineLane: Identifiable, Codable, Hashable, Sendable {
     var clips: [TimelineClip]
 }
 
-enum TimelineClipSelectionIntent: Equatable, Sendable {
-    case replace
-    case toggle
-    case extend(additive: Bool)
-}
-
-/// The editor's Mac-style clip selection state. Keeping the anchor separate
-/// from the primary clip preserves conventional Shift-click behavior after a
-/// discontiguous Command-click selection.
-struct TimelineClipSelection: Equatable, Sendable {
-    var selectedIDs: Set<UUID> = []
-    var primaryID: UUID?
-    var anchorID: UUID?
-
-    mutating func select(
-        _ id: UUID,
-        from orderedIDs: [UUID],
-        intent: TimelineClipSelectionIntent
-    ) {
-        guard let targetIndex = orderedIDs.firstIndex(of: id) else { return }
-
-        switch intent {
-        case .replace:
-            selectedIDs = [id]
-            primaryID = id
-            anchorID = id
-
-        case .toggle:
-            if selectedIDs.remove(id) != nil {
-                if primaryID == id {
-                    primaryID = orderedIDs.first(where: selectedIDs.contains)
-                }
-                if selectedIDs.isEmpty {
-                    anchorID = nil
-                } else if anchorID == id {
-                    anchorID = primaryID
-                }
-            } else {
-                selectedIDs.insert(id)
-                primaryID = id
-                anchorID = id
-            }
-
-        case .extend(let additive):
-            let anchorIndex = anchorID.flatMap { orderedIDs.firstIndex(of: $0) }
-                ?? primaryID.flatMap { orderedIDs.firstIndex(of: $0) }
-                ?? targetIndex
-            let bounds = min(anchorIndex, targetIndex)...max(anchorIndex, targetIndex)
-            let rangeIDs = Set(orderedIDs[bounds])
-            selectedIDs = additive ? selectedIDs.union(rangeIDs) : rangeIDs
-            primaryID = id
-            anchorID = orderedIDs[anchorIndex]
-        }
-    }
-
-    mutating func selectAll(_ orderedIDs: [UUID]) {
-        selectedIDs = Set(orderedIDs)
-        guard !orderedIDs.isEmpty else {
-            primaryID = nil
-            anchorID = nil
-            return
-        }
-        if let primaryID, selectedIDs.contains(primaryID) {
-            anchorID = primaryID
-        } else {
-            primaryID = orderedIDs[0]
-            anchorID = orderedIDs[0]
-        }
-    }
-
-    mutating func reconcile(with orderedIDs: [UUID]) {
-        let validIDs = Set(orderedIDs)
-        selectedIDs.formIntersection(validIDs)
-        if let primaryID, !validIDs.contains(primaryID) {
-            self.primaryID = orderedIDs.first(where: selectedIDs.contains)
-        }
-        if let anchorID, !validIDs.contains(anchorID) {
-            self.anchorID = primaryID
-        }
-        if selectedIDs.isEmpty {
-            primaryID = nil
-            anchorID = nil
-        }
-    }
-
-    mutating func clear() {
-        selectedIDs.removeAll()
-        primaryID = nil
-        anchorID = nil
-    }
-}
+typealias TimelineClipSelectionIntent = OrderedSelectionIntent
+typealias TimelineClipSelection = OrderedMultiSelection<UUID>
 
 enum TimelineViewportPolicy {
     static let maximumPixelsPerSecond: Double = 220
@@ -904,7 +815,7 @@ struct TimelineProject: Identifiable, Codable, Equatable, Sendable {
         if snapTolerance > 0 {
             let groupStart = movingClips.map(\.timelineStart).min() ?? anchor.timelineStart
             let groupEnd = movingClips.map(\.timelineEnd).max() ?? anchor.timelineEnd
-            let targets = [0] + snapTargets + stationary.flatMap { [$0.timelineStart, $0.timelineEnd] }
+            let targets = Self.snapTargetTimes(stationary: stationary, extraTargets: snapTargets)
             let corrections = targets.flatMap { [$0 - (groupStart + delta), $0 - (groupEnd + delta)] }
             if let correction = corrections.min(by: { abs($0) < abs($1) }),
                abs(correction) <= snapTolerance
@@ -1026,7 +937,7 @@ struct TimelineProject: Identifiable, Codable, Equatable, Sendable {
                 let stationary = lanes[laneIndex].clips.filter { !trimmingIDs.contains($0.id) }
                 var proposed = (edge == .leading ? candidate.timelineStart : candidate.timelineEnd) + requestedDelta
                 if snapTolerance > 0 {
-                    let targets = [0] + snapTargets + stationary.flatMap { [$0.timelineStart, $0.timelineEnd] }
+                    let targets = Self.snapTargetTimes(stationary: stationary, extraTargets: snapTargets)
                     if let target = targets.min(by: { abs($0 - proposed) < abs($1 - proposed) }),
                        abs(target - proposed) <= snapTolerance
                     {
@@ -1537,7 +1448,7 @@ struct TimelineProject: Identifiable, Codable, Equatable, Sendable {
         let stationary = originalOrder.filter { $0.id != id }
         var proposedStart = max(0, desiredTimelineStart)
         if snapTolerance > 0 {
-            let targets = [0] + snapTargets + stationary.flatMap { [$0.timelineStart, $0.timelineEnd] }
+            let targets = Self.snapTargetTimes(stationary: stationary, extraTargets: snapTargets)
             let proposedEnd = proposedStart + moving.duration
             let corrections = targets.flatMap { [$0 - proposedStart, $0 - proposedEnd] }
             if let correction = corrections.min(by: { abs($0) < abs($1) }),
@@ -1588,6 +1499,19 @@ struct TimelineProject: Identifiable, Codable, Equatable, Sendable {
         updated.insert(moved, at: insertionIndex)
         lanes[laneIndex].clips = updated.sorted { $0.timelineStart < $1.timelineStart }
         return finalStart
+    }
+
+    private static func snapTargetTimes(
+        stationary: [TimelineClip],
+        extraTargets: [TimeInterval]
+    ) -> [TimeInterval] {
+        var targets: [TimeInterval] = [0]
+        targets.append(contentsOf: extraTargets)
+        for clip in stationary {
+            targets.append(clip.timelineStart)
+            targets.append(clip.timelineEnd)
+        }
+        return targets
     }
 }
 
