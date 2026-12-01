@@ -62,8 +62,9 @@ When changing a hot path, state the expected resource behavior in the code or ar
 - `ReccyTests`: Swift Testing coverage, media fixtures, and integration-style AVFoundation checks.
 - `Configuration`: bundle metadata, build settings, export options, and privacy configuration.
 - `Documentation`: architecture, release process, release notes, and product screenshots.
-- `scripts`: build, CI, capture validation, development installation, and fail-closed release automation.
-- `.github/workflows`: native Apple-silicon and Intel CI plus guarded release automation.
+- `Makefile`: standardized local dev entrypoints (`make build`, `make test`, `make run`, `make verify`, `make install-dev`, `make clean`).
+- `scripts`: capture validation (`validate-capture.sh` / `validate-capture.swift`) and stable-signed development installation (`install-development.sh`).
+- `.github/workflows`: thin callers delegating CI and tag-driven releases to `dbuskariol/macos-release-kit`.
 - `dist`: generated release output. Do not hand-edit it or treat it as source.
 
 Read `README.md` for current product behavior, `Documentation/ARCHITECTURE.md` before changing media or persistence boundaries, and `Documentation/RELEASING.md` before touching distribution code.
@@ -98,10 +99,10 @@ Run checks in proportion to the change, and report exactly what ran and what did
 The repository gate is:
 
 ```sh
-scripts/verify-ci.sh
+make verify
 ```
 
-It checks shell syntax and release metadata, type-checks validation tools, lints property lists and privacy declarations, runs `git diff --check`, executes the Debug test suite on the host architecture, and builds a universal unsigned Release app.
+It runs the Debug test suite on the host architecture (`make test`), checks `git diff --check`, and builds an unsigned universal (`arm64` + `x86_64`) Release app. Standard local commands (`make build`, `make test`, `make run`, `make verify`, `make install-dev`, `make clean`) are defined in `Makefile`.
 
 For a focused Swift test, use external DerivedData and the current host architecture:
 
@@ -147,18 +148,14 @@ Keep documentation factual and durable. Distinguish implemented behavior, automa
 
 ## Release safety
 
-Release operations have materially different authority levels:
-
-- `scripts/release.sh prepare` is a local, non-publishing rehearsal. It builds and validates the artifact graph but does not contact Apple's notary service or create a GitHub release.
-- `scripts/release.sh finalize` contacts Apple, requires the exact clean `v<MARKETING_VERSION>` tag, and produces notarized publishable artifacts.
-- Pushing a tag or publishing a GitHub release changes external state.
+Releases are built, signed, notarized, packaged, and published through the shared `dbuskariol/macos-release-kit` workflow (`.github/workflows/release.yml`), triggered by pushing a `v<MARKETING_VERSION>` tag (or manual `workflow_dispatch`).
 
 Do not finalize, notarize, tag, push, publish, enable release automation, rotate credentials, or replace active release outputs unless the user explicitly requests that action. Never expose Developer ID material, Sparkle private keys, App Store Connect credentials, Keychain secrets, or notarization credentials in logs or commits.
 
 A release candidate is not production-ready until all applicable gates are true:
 
 - Version and build metadata are intentional and release notes match.
-- The full repository verification passes on Apple silicon and Intel CI.
+- CI (`dbuskariol/macos-release-kit/.github/workflows/ci-macos.yml@main`) and local `make verify` pass.
 - The exact candidate is universal, correctly entitled, timestamp-signed, and identified by checksums.
 - The signed installed app passes the relevant capture, permission, recovery, editor, export, accessibility, and update acceptance matrix.
 - Media outputs pass structural validation, not just visual playback.

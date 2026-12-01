@@ -2,9 +2,20 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-source "$ROOT_DIR/scripts/lib/reccy-release.sh"
 
-DERIVED_DATA="${RECCY_DERIVED_DATA:-$(reccy_default_derived_data Development)}"
+readonly RECCY_EXPECTED_BUNDLE_ID="com.reccy.mac"
+readonly RECCY_EXPECTED_MINIMUM_SYSTEM="26.0"
+
+reccy_fail() {
+  printf 'Reccy development install error: %s\n' "$1" >&2
+  exit 1
+}
+
+reccy_plist_value() {
+  /usr/libexec/PlistBuddy -c "Print :$1" "$2" 2>/dev/null || true
+}
+
+DERIVED_DATA="${RECCY_DERIVED_DATA:-${RECCY_DERIVED_DATA_ROOT:-${HOME:?}/Library/Developer/Xcode/DerivedData/Reccy}/Development}"
 INSTALL_PATH="${RECCY_INSTALL_PATH:-/Applications/Reccy.app}"
 BUILT_APP="$DERIVED_DATA/Build/Products/Debug/Reccy.app"
 SIGNING_IDENTITY="${RECCY_CODESIGN_IDENTITY:-}"
