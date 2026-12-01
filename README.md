@@ -130,11 +130,16 @@ Requirements:
 - Xcode 26.5 or later
 - Swift 6 with complete strict-concurrency checking
 
-Open `Reccy.xcodeproj`, select the Reccy scheme, and run on **My Mac**. The repository's CI-equivalent verification builds Debug, runs the automated suite, validates configuration and scripts, and builds Release. GitHub executes the same gate natively on both the `macos-26` Apple-silicon runner and the `macos-26-intel` Intel runner:
+Open `Reccy.xcodeproj`, select the Reccy scheme, and run on **My Mac**, or use the standardized `Makefile` targets:
 
 ```sh
-scripts/verify-ci.sh
+make build   # Debug build for host arch
+make test    # Unit tests (no signing required)
+make run     # Build and open the Debug .app
+make verify  # Tests + git diff --check + unsigned universal Release build
 ```
+
+GitHub Actions runs the shared verification gate via `dbuskariol/macos-release-kit` (`.github/workflows/ci.yml`).
 
 The current suite exercises resolution policy, portrait and Retina sources, camera settings compatibility, persisted live-camera placement, camera-tail alignment after a material interruption, independent video-track composition, canonical preview track binding, overlay layout rendering, countdown/writer separation, confirmed live-recording discard, granular live mouse-zoom changes, poster-frame persistence, bounded still-image proxies, linked video/audio imports, Library and timeline multi-selection, rigid grouped movement, dynamic timeline fit, caption cue generation and timed burn-in export, forward/reverse and fast/slow time mapping, normalized crop/size rendering, video and audio fades, sample-accurate reverse audio, magnetic reorder, snapping, trimming, split and ripple operations, pause-time removal, track-specific waveforms, persistent per-gap fill choices, held-frame composition, manifests, bitrate-aware storage policy, cross-process recording leases, startup-failure cleanup, interrupted-file recovery, all ten export presets, audio-mix rendering, safe replacement, cancellation, transcript persistence/projection/correction/export, exact-track PCM extraction, and real post-recording plus live inference with every installed transcription engine. Model-backed tests skip cleanly on machines where the corresponding optional language asset or Whisper model is not installed. Installed-app Computer Use QA covers every workspace plus the real Library transport, source-aspect preview, saved caption and poster overlays, native editor toolbar, media import, caption editing, transcript search and seeking, accessible editor actions, menu-bar recording controls, live camera placement, live mouse-follow zoom, camera effects, and end-to-end export progress.
 
@@ -150,11 +155,11 @@ scripts/install-development.sh
 
 It automatically selects an Apple Development or Developer ID identity, verifies the team identifier, refuses accidental ad-hoc installation, prevents replacing an install from a different team, and installs to `/Applications/Reccy.app`. Grant capture permissions once after the first stable-signed install; later local builds and signed Sparkle updates retain the same app identity. Local development installs on this machine use the Developer ID identity for team `BJCVJ5G7MJ`.
 
-All repository build scripts place executable DerivedData under `~/Library/Developer/Xcode/DerivedData/Reccy`, never inside the checkout. This follows Xcode's standard storage model and prevents test or development hosts from triggering protected-folder prompts merely because the repository is in Documents. `RECCY_DERIVED_DATA_ROOT`, `RECCY_DERIVED_DATA`, and `RECCY_CI_DERIVED_DATA` remain available for controlled CI overrides.
+All repository build targets place executable DerivedData under `~/Library/Developer/Xcode/DerivedData/Reccy`, never inside the checkout. This follows Xcode's standard storage model and prevents test or development hosts from triggering protected-folder prompts merely because the repository is in Documents.
 
 ## Release
 
-Release automation builds an `.xcarchive`, validates a timestamped universal Developer ID app and production entitlements, separately notarizes and staples the app and signed DMG, proves that the Sparkle key matches the app, cryptographically verifies the update ZIP, external release notes, and appcast, re-validates both distribution containers, and emits checksums plus a machine-readable release manifest. The tag workflow preserves dSYMs and Apple evidence privately before publishing only verified assets. See [Documentation/RELEASING.md](Documentation/RELEASING.md) for the rehearsal, finalization, trust gates, and required secrets.
+Releases are tag-driven and handled by the shared `dbuskariol/macos-release-kit` workflow (`.github/workflows/release.yml`). Pushing a `v<MARKETING_VERSION>` tag builds a signed universal (`arm64` + `x86_64`) Developer ID app with Hardened Runtime, notarizes and staples both the app and `.dmg`, signs and generates the Sparkle 2 `.zip` and `appcast.xml`, writes `SHA256SUMS` and `release.json`, uploads dSYMs and notarization logs as workflow artifacts, and publishes the GitHub Release. See [Documentation/RELEASING.md](Documentation/RELEASING.md) for the release checklist and required secrets.
 
 ## Privacy
 
