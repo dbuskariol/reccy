@@ -47,7 +47,7 @@
 	<key>SUFeedURL</key>
 	<string>https://github.com/dbuskariol/reccy/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string>o/xUkcfZRy82oUiBWH26qcTeUQVPE+5WdolswYxvXTo=</string>
+	<string>suF6z7bxWAC4AnriIBTAIRgZ91Z4rCwlcMBYIe0BVRA=</string>
 	<key>SURequireSignedFeed</key>
 	<true/>
 	<key>SUVerifyUpdateBeforeExtraction</key>
